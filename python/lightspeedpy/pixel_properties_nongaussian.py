@@ -250,7 +250,7 @@ class PixelProperties:
             params = params.transpose().reshape((bias.shape[0], bias.shape[1], params.shape[0]))
 
             single_mask = (cash_triple - cash_single < 8).reshape((bias.shape[0], bias.shape[1]))
-            print("Rate of singles", np.mean(single_mask))
+            logger.info("Rate of singles", np.mean(single_mask))
             params[single_mask,:4] = params_single[single_mask,:]
         else:
             params = None

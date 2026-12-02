@@ -50,6 +50,7 @@ class Image:
             self.rot_angle = float(data_set.header1["TELPA"]) + float(data_set.header1["ROTENC"]) # deg
         except:
             self.rot_angle = 0
+
         pixscale = PIXEL_SIZE / 3600
         self.wcs = WCS(naxis=2)
         self.wcs.wcs.ctype = ["RA---TAN", "DEC--TAN"]

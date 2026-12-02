@@ -11,7 +11,9 @@ MAX_ELECTRONS = 8200
 MAX_CALC_N = 100
 
 class QuantumEfficiency:
-    """Class to store information about the QE"""
+    """
+    Class to store information about the QE
+    """
     def __init__(self):
         data = np.loadtxt(QE_LOCATION, delimiter=',')
         self.qe_interp = interp1d(data[:,0], data[:,1], fill_value=(data[0,1], data[-1,1]), bounds_error=False)
@@ -19,6 +21,17 @@ class QuantumEfficiency:
         self.lambda_interp = self._get_lambda_interp()
 
     def __call__(self, n):
+        """
+        Parameters
+        ----------
+        n: array-like
+            Rate of incident photons (lambda)
+
+        Returns
+        -------
+        array-like
+            Internal quantum efficiency (expected number of photoelectrons / lambda)
+        """
         return self.qe_interp(n)
 
     def _get_p_epsilon_gamma(self):
@@ -45,6 +58,19 @@ class QuantumEfficiency:
         return np.load(P_EPSILON_GAMMA_LOCATION)
     
     def get_inverse(self, n):
+        """
+        Given n detected photoelectrons, returns the number of incident photons
+
+        Parameters
+        ----------
+        n: array-like
+            Number of detected photoelectrons
+
+        Returns
+        -------
+        array-like
+            Number of incident photons
+        """
         if type(n) is np.ndarray:
             neg_mask = n < 0
             lambdas = self.lambda_interp(n)

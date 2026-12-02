@@ -1,10 +1,11 @@
 import numpy as np
-import os
+import os, logging
 from scipy.optimize import least_squares
 from astropy.io import fits
 from ..regions import CircleRegion
 from ..constants import PIXEL_SIZE
 from ..psf_utils import moffat_min_fn
+logger = logging.getLogger("lightspeedpy")
 
 def fit_moffat(args):
     if not os.path.exists(args.roi):
@@ -44,6 +45,6 @@ def fit_moffat(args):
     major = gx * 2 * np.sqrt(2**(1/alpha) - 1) * PIXEL_SIZE
     minor = gy * 2 * np.sqrt(2**(1/alpha) - 1) * PIXEL_SIZE
 
-    print(f"The PSF was {major:.2f}\" x {minor:.2f}\" @ {theta:.0f} deg, with an amplitude of {ratio:.1f}x background")
+    logger.info(f"The PSF was {major:.2f}\" x {minor:.2f}\" @ {theta:.0f} deg, with an amplitude of {ratio:.1f}x background")
 
     return major, minor, theta

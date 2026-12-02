@@ -3,8 +3,9 @@ from scipy.interpolate import interp1d
 from astropy import units as u
 from astropy.time import Time
 from astropy.coordinates import EarthLocation
-import pint, os, pickle, datetime
+import pint, os, pickle, datetime, logging
 from pint.models import model_builder
+logger = logging.getLogger("lightspeedpy")
 pint.logging.setup(level="WARNING")
 
 TMP_LOCATION = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "tmp"))
@@ -94,7 +95,7 @@ class EphemerisLibrary():
         save_name = f"{psr}_{index}"
 
         if os.path.exists(f"{TMP_LOCATION}/{save_name}.pkl"):
-            print("WARNING: Overwriting existing time data")
+            logger.warning("Overwriting existing time data")
 
         with open(f"{TMP_LOCATION}/{save_name}.pkl", 'wb') as f:
             pickle.dump(model, f)
@@ -127,7 +128,7 @@ class Ephemeris():
         result = library.get(self.model, timestamps)
 
         if result is None:
-            print("Calculating phases")
+            logger.info("Calculating phases")
             ephem = self.model["EPHEM"].value
 
             toas = pint.toa.get_TOAs_array(

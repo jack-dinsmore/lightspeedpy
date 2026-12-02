@@ -14,7 +14,6 @@ def get_dataset(args):
     max_index = None if args.max_index is None else int(args.max_index)
     data_set = DataSet.from_first(args.input, min_index=min_index, max_index=max_index, cut_cr=False, bar_color='green')
 
-    logger.info("Loaded files")
     data_set.display_filenames()
         
     return data_set

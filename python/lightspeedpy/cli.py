@@ -1,8 +1,9 @@
 # This is where all the functions that take "args" as an argument go
-import os, argparse
+import os, argparse, logging
 from astropy.io import fits
 from .dataset import DataSet
 from .pixel_properties import PixelProperties
+logger = logging.getLogger("lightspeedpy")
 
 def get_dataset(args):
     """
@@ -27,10 +28,9 @@ def get_dataset(args):
     data_set = DataSet.from_first(args.input, bbox=bbox, min_index=min_index, max_index=max_index, **kwargs)
     data_set.apply_timing_offset(args.timing_offset)
 
-    print("Loaded files")
     data_set.display_filenames()
     if not args.bias:
-        print("WARNING: No bias provided")
+        logger.warning("No bias provided")
 
     def set_bias(ds):
         # Sets the bias for an observation
@@ -55,7 +55,7 @@ def get_dataset(args):
         set_bias(dark)
         data_set.set_dark(dark)
     else:
-        print("WARNING: No dark provided")
+        logger.warning("No dark provided")
 
     if args.flat is not None:
         try:
@@ -65,7 +65,7 @@ def get_dataset(args):
         set_bias(flat)
         data_set.set_flat(flat)
     else:
-        print("WARNING: No flat provided")
+        logger.warning("No flat provided")
     return data_set
 
 def add_dataset_args(parser):

@@ -13,7 +13,6 @@ N_BOOTSTRAP = 8 # Number of LCs to use for boostrapped errors
 
 def get_photometry(args):
     data_set = get_dataset(args)
-    print("Load files")
     data_set.display_filenames()
 
     src_reg = Region.load(args.src)

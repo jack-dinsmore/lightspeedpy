@@ -34,7 +34,6 @@ def get_lc(args):
     Run the light curve extraction program
     """
     data_set = get_dataset(args)
-    print("Load files")
     data_set.display_filenames()
     ephemeris = Ephemeris(args.eph, data_set, args.observatory)
     roi = Region.load(args.roi)

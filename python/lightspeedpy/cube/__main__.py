@@ -22,6 +22,7 @@ def main():
     add_dataset_args(parser_shift)
     parser_shift.add_argument("--roi", required=True, help="ROI to measure the PSF from")
     parser_shift.add_argument("--noshift", help="Set if you want to keep the cube untouched and just write the PSFs to the file", action=argparse.BooleanOptionalAction)
+    parser_shift.add_argument("--centroid", help="Set if you want to shift the files by centroiding, which is faster than fitting a Moffat profile", action=argparse.BooleanOptionalAction)
     parser_shift.set_defaults(func=shift)
 
     args = parser.parse_args()

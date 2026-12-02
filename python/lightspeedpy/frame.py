@@ -1,9 +1,10 @@
 import numpy as np
-import tqdm
+import tqdm, logging
 from astropy.io import fits
 from astropy.time import TimeDelta
 from scipy.ndimage import median_filter
 from .constants import ADU_PER_ELECTRON
+logger = logging.getLogger("lightspeedpy")
 
 class DataSetIteratorRet:
     def __init__(self, data_set, **kwargs):
@@ -85,7 +86,7 @@ class DataSetIterator:
         image -= self.bias
 
         if self.data_set.dark is not None:
-            image -= self.data_set.dark * self.data_set.seconds_per_frame
+            image -= self.data_set.dark * self.data_set.exposure
         if self.cr_ceil is not None:
             image[image > self.cr_ceil] = np.nan
         elif self.cut_cr:
@@ -99,7 +100,7 @@ class DataSetIterator:
         if self.bar is not None:
             self.bar.update(1)
 
-        return Frame(image, timestamp, self.data_set.seconds_per_frame, is_saturated)
+        return Frame(image, timestamp, self.data_set.exposure, is_saturated)
     
 class Frame:
     """
@@ -128,5 +129,5 @@ def cosmic_ray_filter(image, cr_thresh):
     # Mask CRs TODO is this working well for pulsars? I made it for LH
     cr_mask = cr_sensor > cr_thresh
     if np.mean(cr_mask) > 0.03:
-        print(f"Warning: Masking more than 3% of the image as CRs ({np.mean(cr_mask)*100:.2f}%)")
+        logger.warning(f"Masking more than 3% of the image as CRs ({np.mean(cr_mask)*100:.2f}%)")
     image[cr_mask] = np.nan

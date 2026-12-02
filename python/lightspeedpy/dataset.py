@@ -17,7 +17,7 @@ def is_header_equal(h1, h2):
         if key in ["CUBEIDX", "TELRA", "TELDEC", "TELROT", "TELPA", "ROTENC", "TELEL", "TELAZ", "TELHA", "TELST", "TELUT", "AIRMASS", "NAXIS3"]: continue
         if h1[key] != h2[key]:
             return False
-    return True
+    return True  
 
 def load_bbox(filename, raw_image_shape):
     region = Region.load(filename)
@@ -228,6 +228,7 @@ class DataSet:
                 breaks.append(i)
         breaks.append(len(indices))
 
+        logger.info("Loaded files")
         for i in range(len(breaks)-1):
             start = breaks[i]
             stop = breaks[i+1]-1
@@ -274,7 +275,14 @@ class DataSet:
 
     def _get_timing_data(self, hdul):
         # Get timing data for this fileset. Note: this function should only be called on the first cube. _get_image_data has to be run first
-        self.seconds_per_frame = hdul[1].header["HIERARCH EXPOSURE TIME"]
+        self.exposure = hdul[1].header["HIERARCH EXPOSURE TIME"]
+        self.seconds_per_frame = hdul[1].header["HIERARCH EXPOSURE TIME"] + hdul[1].header["HIERARCH INTERNAL LINE INTERVAL"]
+
+        if len(hdul[2].data["TIMESTAMP"]) > 1:
+            dt = hdul[2].data["TIMESTAMP"][1] - hdul[2].data["TIMESTAMP"][0]
+            should_be_seconds_per_frame = dt / self.frames_per_bundle
+            if np.abs(should_be_seconds_per_frame - self.seconds_per_frame) > 1e-6:
+                logger.warning("The time between frame bundles is inconsistent with the duration of each frame. Timing data may not be correct.")
         try:
             self.start_time = Time(hdul[0].header["GPSSTART"], format="isot")
         except:
@@ -381,7 +389,7 @@ class DataSet:
         dark_data_set : DataSet
             A :class:`DataSet` containing the dark observation
         """
-        self.dark = dark_data_set.stack() / dark_data_set.seconds_per_frame
+        self.dark = dark_data_set.stack() / dark_data_set.exposure
         if self.bbox is not None:
             self.dark = self.dark[self.bbox[0]:self.bbox[1],self.bbox[2]:self.bbox[3]]
 

@@ -1,5 +1,6 @@
 import argparse
-from ..cli import add_dataset_args, get_dataset
+from ..cli import add_dataset_args, get_dataset, initialize_logger
+initialize_logger() # Set the logging level to INFO and make the text colorful
 
 def main():
     parser = argparse.ArgumentParser(prog="lightspeedpy.TEMPLATE_NAME", description="DESCRIPTION")

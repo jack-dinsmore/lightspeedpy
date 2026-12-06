@@ -1,8 +1,9 @@
 import argparse
-from ..cli import add_dataset_args
+from ..cli import add_dataset_args, initialize_logger
 from .split import split
 from .cube import cube
 from .shift import shift
+initialize_logger()
 
 def main():
     parser = argparse.ArgumentParser(prog="lightspeedpy.cube", description="Manipulate lightspeed cubes")

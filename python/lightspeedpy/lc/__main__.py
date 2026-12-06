@@ -1,7 +1,7 @@
 import argparse, sys
-from ..cli import add_dataset_args, add_method_args
+from ..cli import add_dataset_args, add_method_args, initialize_logger
 from .lc import get_lc, add_lc
-
+initialize_logger()
 
 def main():
     parser = argparse.ArgumentParser(prog="lightspeedpy.lc", description="Lightspeed processing CLI for light curve extraction")

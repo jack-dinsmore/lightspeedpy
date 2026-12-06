@@ -1,5 +1,7 @@
 import argparse
 from .psf import fit_moffat
+from ..cli import initialize_logger
+initialize_logger()
 
 def main():
     parser = argparse.ArgumentParser(prog="lightspeedpy.psf", description="Fit a Moffat PSF to an image of proto-Lightspeed data")

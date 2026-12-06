@@ -1,6 +1,7 @@
 import argparse
-from ..cli import add_dataset_args, add_method_args
+from ..cli import add_dataset_args, add_method_args, initialize_logger
 from .photo import get_photometry
+initialize_logger()
 
 def main():
     parser = argparse.ArgumentParser(prog="lightspeedpy.photo", description="Perform aperture photometry on a source")

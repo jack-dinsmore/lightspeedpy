@@ -5,6 +5,29 @@ from .dataset import DataSet
 from .pixel_properties import PixelProperties
 logger = logging.getLogger("lightspeedpy")
 
+class ColorFormatter(logging.Formatter):
+    COLORS = {
+        logging.DEBUG: "\033[36m",
+        logging.INFO: "\033[90m",
+        logging.WARNING: "\033[33m",
+        logging.ERROR: "\033[31m",
+        logging.CRITICAL: "\033[1;31m"
+    }
+    RESET = "\033[0m"
+
+    def format(self, record):
+        message = super().format(record)
+        color = self.COLORS.get(record.levelno, "")
+        return f"{color}{message}{self.RESET}"
+    
+def initialize_logger():
+    """
+    Set the logger to display INFO and have the logging text be colored.
+    """
+    handler = logging.StreamHandler()
+    handler.setFormatter(ColorFormatter("%(levelname)s:%(name)s:%(message)s"))
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
+
 def get_dataset(args):
     """
     Get the :class:`DataSet` from an `argparse` parser, assuming the arguments correspond to those created by :func:`cli.add_dataset_args`.

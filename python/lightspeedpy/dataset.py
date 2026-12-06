@@ -80,6 +80,7 @@ class DataSet:
             self._get_image_data(hdul)
             self._get_timing_data(hdul)
             self.frames.append(hdul[1].shape[0] * self.frames_per_bundle)
+            self.has_shifts = len(hdul) >= 4 and hdul[1].header["SHIFTED"] == "F" # Set to True if the frame has PSF values stored in the header and shifting has not been applied
 
         if bbox is not None:
             self.bbox = load_bbox(bbox, self.raw_image_shape)
@@ -135,7 +136,10 @@ class DataSet:
         indices = []
         for f in os.listdir(directory):
             if not f.startswith(prefix): continue
-            index = int(f[len(prefix):-5])
+            try:
+                index = int(f[len(prefix):-5])
+            except:
+                continue
             if min_index is not None and index < min_index: continue
             if max_index is not None and index > max_index: continue
             filenames.append(f"{directory}/{f}")
@@ -233,12 +237,12 @@ class DataSet:
             start = breaks[i]
             stop = breaks[i+1]-1
             if stop - start > 2:
-                logger.info(sorted_filenames[start], f"({sorted_frames[start]} frames)")
+                logger.info(f"{sorted_filenames[start]} ({sorted_frames[start]} frames)")
                 logger.info("...")
-                logger.info(sorted_filenames[stop], f"({sorted_frames[stop]} frames)")
+                logger.info(f"{sorted_filenames[stop]} ({sorted_frames[stop]} frames)")
             else:
                 for j in range(start, stop+1):
-                    logger.info(sorted_filenames[j], f"({sorted_frames[j]} frames)")
+                    logger.info(f"{sorted_filenames[j]} ({sorted_frames[j]} frames)")
 
     def bootstrap(self, seed=None):
         """

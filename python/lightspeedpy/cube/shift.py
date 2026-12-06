@@ -44,12 +44,7 @@ def shift(args):
     ymax = int(np.clip(y0+radius, 0, data_set.image_shape[0]))
 
     # Make the output directory
-    if os.path.exists(args.output):
-        for f in os.listdir(args.output):
-            if not args.clobber:
-                raise Exception("Output directory is not empty. You must set clobber to overwrite it")
-            os.remove(f"{args.output}/{f}")
-    else:
+    if not os.path.exists(args.output):
         os.mkdir(args.output)
 
     # Get the shifts

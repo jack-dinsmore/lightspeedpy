@@ -6,6 +6,23 @@ from scipy.ndimage import median_filter
 from .constants import ADU_PER_ELECTRON
 logger = logging.getLogger("lightspeedpy")
 
+class PSFData:
+    def __init__(self, hdul, index):
+        if len(hdul) >= 4:
+            self.x = hdul[3].data["X"][index]
+            self.y = hdul[3].data["Y"][index]
+            self.major = hdul[3].data["MAJOR"][index]
+            self.minor = hdul[3].data["MINOR"][index]
+            self.theta = hdul[3].data["THETA"][index]
+            self.alpha = hdul[3].data["ALPHA"][index]
+        else:
+            self.x = 0
+            self.y = 0
+            self.major = 0
+            self.minor = 0
+            self.theta = 0
+            self.alpha = 0
+
 class DataSetIteratorRet:
     def __init__(self, data_set, **kwargs):
         self.data_set = data_set
@@ -97,10 +114,12 @@ class DataSetIterator:
         timestamp += self.data_set.seconds_per_frame * self.frame_index
         timestamp = self.data_set.start_time + TimeDelta(timestamp, format="sec")
 
+        psf = PSFData(self.open_file, self.frame_index + self.data_set.frames_per_bundle * self.bundle_index)
+
         if self.bar is not None:
             self.bar.update(1)
 
-        return Frame(image, timestamp, self.data_set.exposure, is_saturated)
+        return Frame(image, timestamp, psf, self.data_set.exposure, is_saturated)
     
 class Frame:
     """
@@ -113,9 +132,10 @@ class Frame:
     duration : float
         Frame time in seconds
     """
-    def __init__(self, image, timestamp, duration, is_saturated):
+    def __init__(self, image, timestamp, psf, duration, is_saturated):
         self.image = image
         self.duration = duration
+        self.psf = psf
         self.timestamp = timestamp # Astropy Time object
         self.is_saturated = is_saturated
 

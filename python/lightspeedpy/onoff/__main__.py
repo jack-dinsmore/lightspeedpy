@@ -1,7 +1,8 @@
 import argparse
-from ..cli import add_dataset_args, add_method_args, get_dataset
+from ..cli import add_dataset_args, add_method_args, get_dataset, initialize_logger
 from ..ephemeris import Ephemeris
 from .onoff import make_on_off
+initialize_logger()
 
 def get_on_off(args):
     data_set = get_dataset(args)

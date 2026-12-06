@@ -1,5 +1,7 @@
 import argparse
 from .stack_bias import stack_bias
+from ..cli import initialize_logger
+initialize_logger()
 
 def main():
     parser = argparse.ArgumentParser(prog="lightspeedpy.bias", description="Create a bias file from bias frames")

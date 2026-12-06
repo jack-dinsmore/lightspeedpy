@@ -1,6 +1,7 @@
 import argparse
-from ..cli import add_dataset_args, get_dataset, add_method_args
+from ..cli import add_dataset_args, get_dataset, add_method_args, initialize_logger
 from .image import make_image
+initialize_logger()
 
 def get_image(args):
     data_set = get_dataset(args)

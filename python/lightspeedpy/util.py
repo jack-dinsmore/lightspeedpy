@@ -165,10 +165,12 @@ class EnormousArray:
         self.files = []
         self.data = []
         self.max_count = 0
+        self.total_len = 0
 
     def append(self, item):
         if self.max_count == 0:
             self.max_count = int(self.memory_limit / sys.getsizeof(item))
+        self.total_len += 1
             
         self.data.append(item)
         if len(self.data) >= self.max_count:
@@ -186,6 +188,9 @@ class EnormousArray:
     def __iter__(self):
         self._save()
         return EnormousArrayIterator(self)
+
+    def __len__(self):
+        return self.total_len
 
 class EnormousArrayIterator:
     def __init__(self, array):

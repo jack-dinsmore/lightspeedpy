@@ -1,13 +1,14 @@
 import numpy as np
 from astropy.io import fits
-import copy, os
+import copy, os, logging
 from multiprocessing import Pool
 from ..psf_utils import make_psf_image
 from ..cli import get_dataset
-from ..regions import Region
+from ..regions import Region, CircleRegion
 from ..ephemeris import Ephemeris
 from ..constants import FORBIDDEN_KEYWORDS
 from ..weight import Weighter, PixelLayout, MLEWeighter
+logger = logging.getLogger("lightspeedpy")
 
 N_BOOTSTRAP = 8 # Number of LCs to use for boostrapped errors
 
@@ -329,8 +330,12 @@ def make_lc_mle(data_set, roi, ephemeris, n_bins, use_psf, n_electrons=3, n_iter
         The light curve object, corrected for internal quantum efficiency
     """
 
+    if type(roi) is not CircleRegion:
+        raise Exception("The ROI must be a circle for PSF weighting, so the code knows where to put the PSF")
     xs, ys = np.meshgrid(np.arange(data_set.image_shape[1]), np.arange(data_set.image_shape[0]))
     roi_mask = roi.contains(xs, ys)
+    xs = xs[roi_mask]
+    ys = ys[roi_mask]
     exposures = np.zeros(n_bins)
     phase_edges = np.linspace(0, 1, n_bins+1)
 
@@ -341,15 +346,23 @@ def make_lc_mle(data_set, roi, ephemeris, n_bins, use_psf, n_electrons=3, n_iter
         MLEWeighter(pixel_layout, n_electrons, histogram_max_electrons=histogram_max_electrons)
     for _ in range(n_bins)]
 
+    psf_image = np.ones(np.sum(roi_mask))
+
+    n_invalid_psfs = 0
     for frame in data_set:
         mid_phase = ephemeris.get_phase(frame.timestamp)
         bin_index = np.digitize(mid_phase, phase_edges) - 1
         exposures[bin_index] += frame.duration
         if use_psf:
-            psf_image = make_psf_image(xs-frame.psf.x, ys-frame.psf.y, frame.psf.major, frame.psf.minor, frame.psf.theta, frame.psf.alpha)[roi_mask]
-        else:
-            psf_image = np.ones(np.sum(roi_mask))
+            if not frame.psf.valid:
+                n_invalid_psfs += 1
+                continue
+            psf_image = make_psf_image(xs-roi.x-frame.psf.x, ys-roi.y-frame.psf.y, frame.psf.major, frame.psf.minor, frame.psf.theta, frame.psf.alpha)
+            psf_image /= np.mean(psf_image)
         weighters[bin_index].add_pixels(frame.image[roi_mask], psf_image)
+
+    if n_invalid_psfs > 0:
+        logger.warning(f"{n_invalid_psfs} frames ({n_invalid_psfs/len(data_set)}%) had invalid PSFs, and were dropped.")
 
     fluxes = [weighter.get_fluxes(n_iterations) / frame.duration for weighter in weighters] # Counts per second for total source
 

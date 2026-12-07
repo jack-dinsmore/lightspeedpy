@@ -15,6 +15,7 @@ class PSFData:
             self.minor = hdul[3].data["MINOR"][index]
             self.theta = hdul[3].data["THETA"][index]
             self.alpha = hdul[3].data["ALPHA"][index]
+            self.valid = self.major != 0
         else:
             self.x = 0
             self.y = 0
@@ -22,6 +23,7 @@ class PSFData:
             self.minor = 0
             self.theta = 0
             self.alpha = 0
+            self.valid = False
 
 class DataSetIteratorRet:
     def __init__(self, data_set, **kwargs):

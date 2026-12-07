@@ -250,36 +250,47 @@ class MLEWeighter:
         self.counts = 0
         self.n_pixels = 0
 
+    def clear(self):
+        """
+        Clear the weighter of all previous data
+        """
+        self.data = EnormousArray()
+        self.counts = 0
+        self.n_pixels = 0
+
     def add_pixels(self, image, weights):
         bin_indices = np.digitize(image.reshape(-1), self.u_edges) - 1
-        acceptable_mask = (bin_indices < len(self.u_edges)-1) & (bin_indices >= 0)
-        self.data.append((bin_indices[acceptable_mask], weights[acceptable_mask]))
-        self.counts += np.sum(image)
-        self.n_pixels += len(image)
+        acceptable_mask = (bin_indices < len(self.u_edges)-1) & (bin_indices >= 0) & np.isfinite(image)
+        pixel_line = np.arange(len(image))
+        self.data.append((pixel_line[acceptable_mask], bin_indices[acceptable_mask], weights[acceptable_mask]))
+        self.counts += np.sum(image[acceptable_mask])
+        self.n_pixels += np.sum(acceptable_mask)
 
     def get_fluxes(self, n_iterations=10):
         lamb = self.counts / self.n_pixels
-
         converged=False
 
         for iteration in range(n_iterations):
+            lamb = max(lamb, 1e-5)
+            if np.isnan(lamb):
+                lamb = 1
+                
             grad = 0
             hess = 0
-            for indices, weights in tqdm.tqdm(self.data, colour='yellow'):
+            for pixel_line, indices, weights in tqdm.tqdm(self.data, colour='magenta'):
                 lambdas = weights * lamb
-                pixel_line = np.arange(len(weights))
                 gamma_grid, lambda_grid = np.meshgrid(self.epsilons, lambdas, indexing="ij")
                 p_gamma_lambdas = lambda_grid**gamma_grid / factorial(gamma_grid)*np.exp(-lambdas)
 
                 # Get the likelihood derivatives at each bin position
-                d0 = self.p_u_gamma_primes[0][pixel_line,indices] @ p_gamma_lambdas
-                d1 = self.p_u_gamma_primes[1][pixel_line,indices] @ p_gamma_lambdas
-                d2 = self.p_u_gamma_primes[2][pixel_line,indices] @ p_gamma_lambdas
+                d0 = np.einsum("ag,ga->a", self.p_u_gamma_primes[0][pixel_line,indices], p_gamma_lambdas)
+                d1 = np.einsum("ag,ga->a", self.p_u_gamma_primes[1][pixel_line,indices], p_gamma_lambdas) * weights
+                d2 = np.einsum("ag,ga->a", self.p_u_gamma_primes[2][pixel_line,indices], p_gamma_lambdas) * weights*weights
 
-                bad_mask = (d0 == 0) | np.isnan(d0) | np.isnan(weights)
+                bad_mask = (d0 == 0) | ~np.isfinite(d0) | ~np.isfinite(weights)
                 division = d1/d0
-                grad += np.sum((weights * division)[~bad_mask])
-                hess += np.sum((weights * weights * (d2 / d0 - division**2))[~bad_mask])
+                grad += np.sum(division[~bad_mask])
+                hess += np.sum((d2 / d0 - division**2)[~bad_mask])
 
             old_lamb = lamb
             lamb -= grad / hess

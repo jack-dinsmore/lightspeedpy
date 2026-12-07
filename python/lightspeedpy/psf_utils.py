@@ -70,7 +70,10 @@ def make_psf_image(xs, ys, gamma_x, gamma_y, theta, alpha=1):
     rot = np.array([[np.sin(theta), np.cos(theta)], [-np.cos(theta), np.sin(theta)]])
     inv_cov = rot @ np.diag([1/gamma_x**2, 1/gamma_y**2]) @ np.transpose(rot)
     vec = np.array([xs, ys])
-    arg = np.einsum("iab,ij,jab->ab", vec, inv_cov, vec)
+    if xs.ndim == 2:
+        arg = np.einsum("iab,ij,jab->ab", vec, inv_cov, vec)
+    else:
+        arg = np.einsum("ia,ij,ja->a", vec, inv_cov, vec)
     image = 1 / (1 + arg)**alpha
 
     return image

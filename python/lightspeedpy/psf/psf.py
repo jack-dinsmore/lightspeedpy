@@ -45,6 +45,7 @@ def fit_moffat(args):
     major = gx * 2 * np.sqrt(2**(1/alpha) - 1) * PIXEL_SIZE
     minor = gy * 2 * np.sqrt(2**(1/alpha) - 1) * PIXEL_SIZE
 
-    logger.info(f"The PSF was {major:.2f}\" x {minor:.2f}\" @ {theta:.0f} deg, with an amplitude of {ratio:.1f}x background")
+    logger.info(f"The PSF was {major:.2f}\" x {minor:.2f}\" @ {theta:.0f} deg, alpha={alpha:.3f} with an amplitude of {ratio:.1f}x background")
+    logger.info(f"X: {result.x[0]:.4f}, Y: {result.x[1]:.4f}, MAJOR: {result.x[2]:.4f}, MINOR: {result.x[3]:.4f}, theta: {result.x[4]:.4f}, alpha: {result.x[5]:.4f}")
 
     return major, minor, theta

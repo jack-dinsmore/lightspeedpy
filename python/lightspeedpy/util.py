@@ -1,5 +1,5 @@
 import numpy as np
-import os
+import os, pickle, tempfile, sys
 TMP_LOCATION = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "tmp"))
 MAX_ENORMOUS_ARRAY_SIZE = 100e6 # 100 megs
 
@@ -159,3 +159,51 @@ class Matrix:
         else:
             return Matrix.from_matrix(np.einsum("ai,aj,a->ij", self.m, self.m, v))
 
+class EnormousArray:
+    def __init__(self, memory_limit=1e9):
+        self.memory_limit = memory_limit
+        self.files = []
+        self.data = []
+        self.max_count = 0
+
+    def append(self, item):
+        if self.max_count == 0:
+            self.max_count = int(self.memory_limit / sys.getsizeof(item))
+            
+        self.data.append(item)
+        if len(self.data) >= self.max_count:
+            self._save()
+
+    def _save(self):
+        if len(self.data) == 0: return
+
+        f = tempfile.NamedTemporaryFile(mode="w+b", delete_on_close=False)
+        pickle.dump(self.data, f)
+        f.close()
+        self.files.append(f)
+        self.data = []
+
+    def __iter__(self):
+        self._save()
+        return EnormousArrayIterator(self)
+
+class EnormousArrayIterator:
+    def __init__(self, array):
+        self.array = array
+        self.file_index = 0
+        self.index = 0
+
+        with open(self.array.files[self.file_index].name, 'rb') as f:
+            self.data = pickle.load(f)
+
+    def __next__(self):
+        if self.index >= len(self.data):
+            self.file_index += 1
+            self.index = 0
+            if self.file_index >= len(self.array.files):
+                raise StopIteration
+            with open(self.array.files[self.file_index].name, 'rb') as f:
+                self.data = pickle.load(f)
+
+        self.index += 1
+        return self.data[self.index-1]

@@ -2,12 +2,12 @@ import numpy as np
 from astropy.io import fits
 import copy, os
 from multiprocessing import Pool
-from ..cli import get_dataset
 from ..psf_utils import make_psf_image
+from ..cli import get_dataset
 from ..regions import Region
 from ..ephemeris import Ephemeris
 from ..constants import FORBIDDEN_KEYWORDS
-from ..weight import Weighter, PixelLayout
+from ..weight import Weighter, PixelLayout, MLEWeighter
 
 N_BOOTSTRAP = 8 # Number of LCs to use for boostrapped errors
 
@@ -20,13 +20,13 @@ def delta_phase(phase_start, phase_end):
     else:
         return 1 - (phase_start - phase_end)
 
-def make_bootstrap_lc(seed, data_set_orig, roi, ephemeris, args, psf_image):
+def make_bootstrap_lc(seed, data_set_orig, roi, ephemeris, args):
     """
     Get a light curve from a randomly drawn boostrapped sample of the data set
     """
     data_set = copy.deepcopy(data_set_orig)
     data_set.bootstrap(seed)
-    lc = make_lc(data_set, roi, ephemeris, args.bins, args.mode, psf_image, args.n_electrons, args.n_iterations)
+    lc = make_lc(data_set, roi, ephemeris, args.bins, args.mode, args.psf, args.n_electrons, args.n_iterations)
     return lc
 
 def get_lc(args):
@@ -37,17 +37,14 @@ def get_lc(args):
     data_set.display_filenames()
     ephemeris = Ephemeris(args.eph, data_set, args.observatory)
     roi = Region.load(args.roi)
-    psf_image = None
-    if args.psf:
-        psf_image = make_psf_image(data_set, roi, extend_region=True)
 
     if args.errors is None:
-        lc = make_lc(data_set, roi, ephemeris, args.bins, args.mode, psf_image, args.n_electrons, args.n_iterations)
+        lc = make_lc(data_set, roi, ephemeris, args.bins, args.mode, args.psf, args.n_electrons, args.n_iterations)
         save_name = args.output
         is_slurm = False
     else:
         if "SLURM_ARRAY_TASK_ID" in os.environ and os.environ["SLURM_ARRAY_TASK_ID"] != "":
-            lc = make_bootstrap_lc(None, data_set, roi, ephemeris, args, psf_image)
+            lc = make_bootstrap_lc(None, data_set, roi, ephemeris, args)
             if not os.path.exists(args.output[:-5]):
                 os.mkdir(args.output[:-5])
             save_name = f"{args.output[:-5]}/{os.environ["SLURM_ARRAY_TASK_ID"]}.fits"
@@ -55,7 +52,7 @@ def get_lc(args):
         else:
             params = []
             for _ in range(N_BOOTSTRAP):
-                params.append([np.random.randint(2**32), data_set, roi, ephemeris, args, psf_image])
+                params.append([np.random.randint(2**32), data_set, roi, ephemeris, args])
             with Pool() as pool:
                 lcs = pool.starmap(make_bootstrap_lc, params)
             lc = accumulate_bootstrap_lcs(lcs)
@@ -245,7 +242,7 @@ class Lightcurve:
         hdul = fits.HDUList([fits.PrimaryHDU(), hdu])
         hdul.writeto(filename, overwrite=clobber)
 
-def make_lc(data_set, roi, ephemeris, n_bins, mode, psf_image=None, n_electrons=3, n_iterations=25):
+def make_lc(data_set, roi, ephemeris, n_bins, mode, use_psf, n_electrons=3, n_iterations=25):
     """
     Get the light curve of a source by summing all the detected photons per frame
     
@@ -275,18 +272,16 @@ def make_lc(data_set, roi, ephemeris, n_bins, mode, psf_image=None, n_electrons=
     phase_edges = np.linspace(0, 1, n_bins+1)
     xs, ys = np.meshgrid(np.arange(data_set.image_shape[1]), np.arange(data_set.image_shape[0]))
     roi_mask = roi.contains(xs, ys)
-    if psf_image is not None:
-        if mode != "weight":
-            raise Exception("PSF weighting can only be used in weight mode")
-    else:
-        psf_image = np.ones(data_set.image_shape)
-    psf_image[~roi_mask] = 0
-    psf_image /= np.sum(psf_image)
+    if use_psf and mode != "weight":
+        raise Exception("PSF weighting can only be used in weight mode")
+    if mode == "weight":
+        if use_psf:
+            return make_lc_mle(data_set, roi, ephemeris, n_bins, use_psf, n_electrons, n_iterations)
 
     if mode == "weight":
         histogram_max_electrons = data_set.iter_kwargs["cr_ceil"] if "cr_ceil" in data_set.iter_kwargs else None
         pixel_layout = PixelLayout.light_curve(data_set, n_bins, roi_mask)
-        weighter = Weighter(pixel_layout, n_electrons, psf_image[roi_mask].reshape(-1, 1), histogram_max_electrons=histogram_max_electrons)
+        weighter = Weighter(pixel_layout, n_electrons, np.ones(np.sum(roi_mask)).reshape(-1, 1), histogram_max_electrons=histogram_max_electrons)
 
     for frame in data_set:
         mid_phase = ephemeris.get_phase(frame.timestamp)
@@ -308,5 +303,54 @@ def make_lc(data_set, roi, ephemeris, n_bins, mode, psf_image=None, n_electrons=
         fluxes = electrons / exposures # Counts per second for total source
     else:
         fluxes = weighter.get_fluxes(n_iterations) / frame.duration # Counts per second for total source
+
+    return Lightcurve.from_data_set(data_set, phase_edges, fluxes, exposures, ephemeris)
+
+def make_lc_mle(data_set, roi, ephemeris, n_bins, use_psf, n_electrons=3, n_iterations=25):
+    """
+    Get the light curve of a source using the maximum likelihood estimator without the histogram step
+    
+    Parameters
+    ----------
+    data_set : DataSet
+        The data set of the observation
+    n_bins : int
+        Number of light curve bins to use
+    reg_file : str
+        The ciao-format, physical coordinate region file containing the source
+    ephemeris : Ephemeris
+        The source ephemeris
+    psf_image : array, optional
+        PSF image used for weighting. The image is only used when doing pixel weighting.
+    
+    Returns
+    -------
+    Lightcurve
+        The light curve object, corrected for internal quantum efficiency
+    """
+
+    xs, ys = np.meshgrid(np.arange(data_set.image_shape[1]), np.arange(data_set.image_shape[0]))
+    roi_mask = roi.contains(xs, ys)
+    exposures = np.zeros(n_bins)
+    phase_edges = np.linspace(0, 1, n_bins+1)
+
+    pixel_layout = PixelLayout.image(data_set, roi_mask)
+    histogram_max_electrons = data_set.iter_kwargs["cr_ceil"] if "cr_ceil" in data_set.iter_kwargs else None
+
+    weighters = [
+        MLEWeighter(pixel_layout, n_electrons, histogram_max_electrons=histogram_max_electrons)
+    for _ in range(n_bins)]
+
+    for frame in data_set:
+        mid_phase = ephemeris.get_phase(frame.timestamp)
+        bin_index = np.digitize(mid_phase, phase_edges) - 1
+        exposures[bin_index] += frame.duration
+        if use_psf:
+            psf_image = make_psf_image(xs-frame.psf.x, ys-frame.psf.y, frame.psf.major, frame.psf.minor, frame.psf.theta, frame.psf.alpha)[roi_mask]
+        else:
+            psf_image = np.ones(np.sum(roi_mask))
+        weighters[bin_index].add_pixels(frame.image[roi_mask], psf_image)
+
+    fluxes = [weighter.get_fluxes(n_iterations) / frame.duration for weighter in weighters] # Counts per second for total source
 
     return Lightcurve.from_data_set(data_set, phase_edges, fluxes, exposures, ephemeris)

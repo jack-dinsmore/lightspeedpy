@@ -1,5 +1,6 @@
 import numpy as np
-import os, pickle, tempfile, sys, logging
+import pickle, tempfile, sys, logging
+from pympler.asizeof import asizeof
 logger = logging.getLogger("lightspeedpy")
 
 def trim_image(image, source_data_set, dest_data_set):
@@ -159,7 +160,7 @@ class Matrix:
             return Matrix.from_matrix(np.einsum("ai,aj,a->ij", self.m, self.m, v))
 
 class EnormousArray:
-    def __init__(self, memory_limit=0.5e9):
+    def __init__(self, memory_limit=1e9):
         self.memory_limit = memory_limit
         self.files = []
         self.data = []
@@ -168,7 +169,7 @@ class EnormousArray:
 
     def append(self, item):
         if self.max_count == 0:
-            self.max_count = int(self.memory_limit / sys.getsizeof(item))+1
+            self.max_count = int(self.memory_limit / asizeof(item))+1
         self.total_len += 1
             
         self.data.append(item)

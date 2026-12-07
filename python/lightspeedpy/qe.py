@@ -73,11 +73,15 @@ class QuantumEfficiency:
         """
         if type(n) is np.ndarray:
             neg_mask = n < 0
+            big_mask = n > MAX_ELECTRONS-1
             lambdas = self.lambda_interp(n)
             lambdas[neg_mask] = self.lambda_interp(1) * n[neg_mask]
+            lambdas[big_mask] = n[neg_mask]
         else:
             if n < 0:
                 return self.lambda_interp(1) * n
+            elif n > MAX_ELECTRONS - 1:
+                return n
             else:
                 return self.lambda_interp(n)
         return lambdas

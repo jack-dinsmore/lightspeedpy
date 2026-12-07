@@ -20,13 +20,13 @@ class ColorFormatter(logging.Formatter):
         color = self.COLORS.get(record.levelno, "")
         return f"{color}{message}{self.RESET}"
     
-def initialize_logger():
+def initialize_logger(level=logging.DEBUG):
     """
     Set the logger to display INFO and have the logging text be colored.
     """
     handler = logging.StreamHandler()
     handler.setFormatter(ColorFormatter("%(levelname)s:%(name)s:%(message)s"))
-    logging.basicConfig(level=logging.INFO, handlers=[handler])
+    logging.basicConfig(level=level, handlers=[handler])
 
 def get_dataset(args):
     """

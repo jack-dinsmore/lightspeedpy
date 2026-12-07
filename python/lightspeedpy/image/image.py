@@ -197,6 +197,7 @@ def make_image(data_set, method, n_electrons, n_iterations):
         image = weighter.get_fluxes(n_iterations).reshape(data_set.image_shape) * n_frames
     else:
         qe = QuantumEfficiency()
-        image = qe.get_inverse(image)
+        # image = qe.get_inverse(image)
+    print(np.mean(np.isnan(image)))
 
     return Image(image, data_set, n_frames)

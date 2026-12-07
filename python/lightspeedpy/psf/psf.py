@@ -24,9 +24,10 @@ def fit_moffat(args):
     ymin = int(np.clip(y0-radius, 0, image.shape[0]))
     ymax = int(np.clip(y0+radius, 0, image.shape[0]))
     image = image[ymin:ymax, xmin:xmax]
+    image = np.maximum(image, 0) # Clip zero-valued pixels
 
     xs, ys = np.meshgrid(np.arange(image.shape[1]), np.arange(image.shape[0]))
-    initial_params = (image.shape[1]/2, image.shape[0]/2, 5, 5, 0, 1, 1, 0,)
+    initial_params = (image.shape[1]/2, image.shape[0]/2, 5, 5, 0, 1, np.max(image), np.median(image),)
     result = least_squares(moffat_min_fn,
         x0=initial_params,
         bounds=[(0, 0, 0, 0, -np.inf, 0.2, 0, 0), (image.shape[1], image.shape[0], np.inf, np.inf, np.inf, 10, np.inf, np.inf)],

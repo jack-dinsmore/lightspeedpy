@@ -1,7 +1,6 @@
 import numpy as np
-import os, pickle, tempfile, sys
-TMP_LOCATION = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "tmp"))
-MAX_ENORMOUS_ARRAY_SIZE = 100e6 # 100 megs
+import os, pickle, tempfile, sys, logging
+logger = logging.getLogger("lightspeedpy")
 
 def trim_image(image, source_data_set, dest_data_set):
     my_vpos = int(dest_data_set.header1["HIERARCH SUBARRAY VPOS"]) if dest_data_set.header1["HIERARCH SUBARRAY MODE"] == "ON" else 0
@@ -160,7 +159,7 @@ class Matrix:
             return Matrix.from_matrix(np.einsum("ai,aj,a->ij", self.m, self.m, v))
 
 class EnormousArray:
-    def __init__(self, memory_limit=1e9):
+    def __init__(self, memory_limit=0.5e9):
         self.memory_limit = memory_limit
         self.files = []
         self.data = []
@@ -169,7 +168,7 @@ class EnormousArray:
 
     def append(self, item):
         if self.max_count == 0:
-            self.max_count = int(self.memory_limit / sys.getsizeof(item))
+            self.max_count = int(self.memory_limit / sys.getsizeof(item))+1
         self.total_len += 1
             
         self.data.append(item)
@@ -184,6 +183,7 @@ class EnormousArray:
         f.close()
         self.files.append(f)
         self.data = []
+        logger.debug("Enormous Array dumped")
 
     def __iter__(self):
         self._save()

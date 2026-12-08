@@ -86,16 +86,13 @@ class EphemerisLibrary():
 
     def push(self, model, timestamps, phases):
         psr = model['PSR'].value
-        if psr not in self.ephemerides:
-            index = 0
-        else:
-            for index in range(max(self.ephemerides[psr])+2):
-                if index not in self.ephemerides[psr]:
-                    break
-        save_name = f"{psr}_{index}"
 
-        if os.path.exists(f"{TMP_LOCATION}/{save_name}.pkl"):
-            logger.warning("Overwriting existing time data")
+        # Find a unique label for the ephemeris
+        while True:
+            index = np.random.randint(2**32-1)
+            save_name = f"{psr}_{index}"
+            if not os.path.exists(f"{TMP_LOCATION}/{save_name}.pkl"):
+                break
 
         with open(f"{TMP_LOCATION}/{save_name}.pkl", 'wb') as f:
             pickle.dump(model, f)

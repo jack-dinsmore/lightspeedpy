@@ -169,10 +169,10 @@ class EnormousArray:
 
     def append(self, item):
         if self.max_count == 0:
-            self.max_count = int(self.memory_limit / asizeof(item))+1
-        self.total_len += 1
+            self.max_count = int(self.memory_limit / asizeof(item))-1
             
         self.data.append(item)
+        self.total_len += 1
         if len(self.data) >= self.max_count:
             self._save()
 

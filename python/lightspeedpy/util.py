@@ -1,5 +1,5 @@
 import numpy as np
-import pickle, tempfile, sys, logging
+import pickle, tempfile, logging
 from pympler.asizeof import asizeof
 logger = logging.getLogger("lightspeedpy")
 

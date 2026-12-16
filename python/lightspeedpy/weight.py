@@ -222,7 +222,7 @@ class MLEWeighter:
     """
     A simplified weighter class which extracts only one flux, but can handle data that doesn't reduce to histograms first.
     """
-    def __init__(self, pixel_layout, max_electrons, histogram_max_electrons=None):
+    def __init__(self, pixel_layout, max_electrons, histogram_max_electrons=None, memory_limit=1e9):
         self.pixel_layout = pixel_layout
         max_hist = max_electrons if histogram_max_electrons is None else min(histogram_max_electrons, max_electrons)
 
@@ -246,7 +246,7 @@ class MLEWeighter:
             self.p_u_gamma_primes.append(np.einsum("aue,eg,gp->aup", p_u_epsilons, p_epsilon_gamma, m_gamma_gamma_prime))
 
         # Make list of data
-        self.data = EnormousArray()
+        self.data = EnormousArray(memory_limit)
         self.counts = 0
         self.n_pixels = 0
 
@@ -259,6 +259,8 @@ class MLEWeighter:
         self.n_pixels = 0
 
     def add_pixels(self, image, weights):
+        if len(weights) == 0:
+            raise Exception("The image you are processing has size zero")
         bin_indices = np.digitize(image.reshape(-1), self.u_edges) - 1
         acceptable_mask = (bin_indices < len(self.u_edges)-1) & (bin_indices >= 0) & np.isfinite(image)
         pixel_line = np.arange(len(image))

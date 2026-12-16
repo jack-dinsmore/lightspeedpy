@@ -329,7 +329,6 @@ def make_lc_mle(data_set, roi, ephemeris, n_bins, use_psf, n_electrons=3, n_iter
     Lightcurve
         The light curve object, corrected for internal quantum efficiency
     """
-
     if type(roi) is not CircleRegion:
         raise Exception("The ROI must be a circle for PSF weighting, so the code knows where to put the PSF")
     xs, ys = np.meshgrid(np.arange(data_set.image_shape[1]), np.arange(data_set.image_shape[0]))
@@ -342,8 +341,9 @@ def make_lc_mle(data_set, roi, ephemeris, n_bins, use_psf, n_electrons=3, n_iter
     pixel_layout = PixelLayout.image(data_set, roi_mask)
     histogram_max_electrons = data_set.iter_kwargs["cr_ceil"] if "cr_ceil" in data_set.iter_kwargs else None
 
+    memory_limit = 2e9//n_bins
     weighters = [
-        MLEWeighter(pixel_layout, n_electrons, histogram_max_electrons=histogram_max_electrons)
+        MLEWeighter(pixel_layout, n_electrons, histogram_max_electrons=histogram_max_electrons, memory_limit=memory_limit)
     for _ in range(n_bins)]
 
     psf_image = np.ones(np.sum(roi_mask))

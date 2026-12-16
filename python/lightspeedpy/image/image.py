@@ -47,9 +47,9 @@ class Image:
         self.pixel_properties = copy.deepcopy(data_set.get_pixel_properties(False))
 
         try:
-            self.rot_angle = float(data_set.header1["TELPA"]) + float(data_set.header1["ROTENC"]) # deg
+            rot_angle = -(float(data_set.header1["TELPA"]) + float(data_set.header1["ROTENC"])) * np.pi / 180 # rad
         except:
-            self.rot_angle = 0
+            rot_angle = 0
 
         pixscale = PIXEL_SIZE / 3600
         self.wcs = WCS(naxis=2)
@@ -62,6 +62,11 @@ class Image:
         self.wcs.wcs.crval = [ra, dec]
         self.wcs.wcs.crpix = [total_photons.shape[0] / 2., total_photons.shape[1] / 2.]
         self.wcs.wcs.cdelt = [-pixscale, pixscale]
+        self.wcs.wcs.pc = [
+            [np.cos(rot_angle), np.sin(rot_angle)],
+            [-np.sin(rot_angle), np.cos(rot_angle)],
+        ]
+
 
     def nan_remove(self):
         """
@@ -89,7 +94,7 @@ class Image:
         self.photons_per_second = blurred_image / blurred_weights
         self.photons_per_second[bad_mask] = np.nan
 
-    def save(self, filename, apply_wcs, clobber=False, save_kwargs=None):
+    def save(self, filename, clobber=False, save_kwargs=None):
         """
         Save the image to a file
         
@@ -103,16 +108,7 @@ class Image:
             Dictionary of keywords to write to the light curve header
         """
 
-        if apply_wcs:
-            save_image = np.flip(self.photons_per_second, axis=0)
-            bad_mask = ~np.isfinite(save_image)
-            save_image[bad_mask] = np.nanmedian(save_image)
-            save_image = rotate(save_image, self.rot_angle)
-            bad_mask = rotate(bad_mask.astype(float), self.rot_angle)
-            save_image[bad_mask > 0.5] = np.nan
-        else:
-            save_image = np.copy(self.photons_per_second)
-        hdu = fits.PrimaryHDU(save_image)
+        hdu = fits.PrimaryHDU(np.flip(self.photons_per_second, axis=0))
         exposure = np.max(self.n_frames * self.frame_duration)
         
         # Write header
@@ -141,8 +137,7 @@ class Image:
         hdu.header["QECORR"] = "T"
         hdu.header["FLATCORR"] = "T" if self.flat_corrected else "F"
 
-        if apply_wcs:
-            hdu.header.update(self.wcs.to_header())
+        hdu.header.update(self.wcs.to_header())
         
         # Write to file
         hdu.writeto(filename, overwrite=clobber)
@@ -198,6 +193,5 @@ def make_image(data_set, method, n_electrons, n_iterations):
     else:
         qe = QuantumEfficiency()
         image = qe.get_inverse(image)
-    print(np.mean(np.isnan(image)))
 
     return Image(image, data_set, n_frames)

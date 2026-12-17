@@ -362,7 +362,7 @@ def make_lc_mle(data_set, roi, ephemeris, n_bins, use_psf, n_electrons=3, n_iter
         weighters[bin_index].add_pixels(frame.image[roi_mask], psf_image)
 
     if n_invalid_psfs > 0:
-        logger.warning(f"{n_invalid_psfs} frames ({n_invalid_psfs/len(data_set)}%) had invalid PSFs, and were dropped.")
+        logger.warning(f"{n_invalid_psfs} frames ({n_invalid_psfs/data_set.num_frames()}%) had invalid PSFs, and were dropped.")
 
     fluxes = [weighter.get_fluxes(n_iterations) / frame.duration for weighter in weighters] # Counts per second for total source
 
